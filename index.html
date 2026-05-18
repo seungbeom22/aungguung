@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>방구석 양궁 게임</title>
+    <style>
+        body {
+            margin: 0;
+            background-color: #222;
+            color: white;
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+        #ui {
+            font-size: 24px;
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+        canvas {
+            background-color: #333;
+            border: 4px solid #fff;
+            border-radius: 8px;
+            box-shadow: 0px 10px 20px rgba(0,0,0,0.5);
+            cursor: pointer;
+        }
+        #msg {
+            margin-top: 10px;
+            font-size: 18px;
+            color: #aaa;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="ui">점수: <span id="score">0</span> | 남은 화살: <span id="arrows">5</span></div>
+    <canvas id="gameCanvas" width="800" height="500"></canvas>
+    <div id="msg">화면을 클릭하여 화살을 쏘세요! 과녁은 위아래로 움직입니다.</div>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+
+        // 게임 변수
+        let score = 0;
+        let arrowsLeft = 5;
+        let gameOver = false;
+
+        // 과녁 설정 (우측 배치)
+        const target = {
+            x: 720,
+            y: 250,
+            radius: 60,
+            speed: 3,
+            direction: 1
+        };
+
+        // 화살 설정 (좌측 배치)
+        const arrow = {
+            x: 50,
+            y: 250,
+            width: 50,
+            height: 6,
+            speed: 15,
+            isFlying: false
+        };
+
+        // 마우스 클릭 이벤트 (화살 발사)
+        canvas.addEventListener("click", () => {
+            if (gameOver) {
+                resetGame();
+                return;
+            }
+            if (!arrow.isFlying && arrowsLeft > 0) {
+                arrow.isFlying = true;
+                arrowsLeft--;
+                document.getElementById("arrows").innerText = arrowsLeft;
+            }
+        });
+
+        // 게임 리셋
+        function resetGame() {
+            score = 0;
+            arrowsLeft = 5;
+            gameOver = false;
+            arrow.isFlying = false;
+            arrow.x = 50;
+            arrow.y = 250;
+            document.getElementById("score").innerText = score;
+            document.getElementById("arrows").innerText = arrowsLeft;
+            document.getElementById("msg").innerText = "화면을 클릭하여 화살을 쏘세요!";
+            loop();
+        }
+
+        // 충돌 및 점수 계산 함수
+        function checkHit() {
+            // 화살의 촉(오른쪽 끝 점) 위치
+            const arrowTipX = arrow.x + arrow.width;
+            const arrowTipY = arrow.y + arrow.height / 2;
+
+            // 과녁 중심과 화살 촉 사이의 거리 계산
+            const distX = arrowTipX - target.x;
+            const distY = arrowTipY - target.y;
+            const distance = Math.sqrt(distX * distX + distY * distY);
+
+            // 과녁 반지름 안에 들어왔는지 확인
+            if (distance <= target.radius) {
+                // 중심에 가까울수록 높은 점수 (10점 ~ 2점)
+                let hitScore = 10 - Math.floor((distance / target.radius) * 10);
+                if (hitScore < 2) hitScore = 2; // 최소 점수 보장
+                if (distance <= 10) hitScore = 10; // 정중앙 엑스텐!
+
+                score += hitScore;
+                document.getElementById("score").innerText = score;
+                document.getElementById("msg").innerText = `🎯 ${hitScore}점 명중!!`;
+                
+                resetArrow();
+            }
+        }
+
+        // 화살 초기화
+        function resetArrow() {
+            arrow.isFlying = false;
+            arrow.x = 50;
+            // 다음 화살을 쏠 때 과녁이 움직인 속도에 맞춰 난이도를 주기 위해 y축을 마우스 위치 등으로 고정하지 않고 중앙 배치
+            arrow.y = 250; 
+        }
+
+        // 메인 게임 루프
+        function loop() {
+            if (gameOver) return;
+
+            // 1. 화면 비우기
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 2. 과녁 움직이기 (위아래로 왔다 갔다)
+            target.y += target.speed * target.direction;
+            if (target.y - target.radius < 0 || target.y + target.radius > canvas.height) {
+                target.direction *= -1; // 벽에 부딪히면 방향 전환
+            }
+
+            // 3. 과녁 그리기 (양궁 과녁 판)
+            const colors = ["#ffffff", "#000000", "#00bfff", "#ff4500", "#ffd700"]; // 흰, 검, 파, 빨, 노
+            for (let i = 0; i < 5; i++) {
+                ctx.beginPath();
+                ctx.arc(target.x, target.y, target.radius - (i * (target.radius / 5)), 0, Math.PI * 2);
+                ctx.fillStyle = colors[i];
+                ctx.fill();
+                ctx.strokeStyle = "#444";
+                ctx.stroke();
+                ctx.closePath();
+            }
+
+            // 4. 화살 움직이기 및 그리기
+            if (arrow.isFlying) {
+                arrow.x += arrow.speed;
+                checkHit();
+
+                // 화면 밖으로 벗어난 경우 (빗맞춤)
+                if (arrow.x > canvas.width) {
+                    document.getElementById("msg").innerText = "앗! 빗나갔습니다! 😢";
+                    resetArrow();
+                }
+            }
+
+            // 화살 그리기 (나무색 몸통 + 빨간색 깃)
+            ctx.fillStyle = "#8B4513";
+            ctx.fillRect(arrow.x, arrow.y, arrow.width, arrow.height);
+            ctx.fillStyle = "#ff0000";
+            ctx.fillRect(arrow.x, arrow.y - 4, 10, 4);
+            ctx.fillRect(arrow.x, arrow.y + arrow.height, 10, 4);
+
+            // 5. 게임 종료 조건 체크
+            if (arrowsLeft === 0 && !arrow.isFlying) {
+                gameOver = true;
+                ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                ctx.fillStyle = "#fff";
+                ctx.font = "40px Arial";
+                ctx.textAlign = "center";
+                ctx.fillText("게임 종료!", canvas.width / 2, canvas.height / 2 - 20);
+                ctx.font = "24px Arial";
+                ctx.fillText(`최종 점수: ${score}점`, canvas.width / 2, canvas.height / 2 + 30);
+                ctx.fillStyle = "#ffd700";
+                ctx.fillText("다시 하려면 화면을 클릭하세요.", canvas.width / 2, canvas.height / 2 + 80);
+                return;
+            }
+
+            requestAnimationFrame(loop);
+        }
+
+        // 게임 시작
+        loop();
+    </script>
+</body>
+</html>
